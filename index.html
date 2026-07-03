@@ -68,7 +68,7 @@ body{background:var(--bg);color:var(--dark);font-family:'Noto Sans TC',-apple-sy
 .platform-header h3{font-size:14px;font-weight:800}
 .platform-header .rate-chip-hdr{margin-left:auto;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;display:inline-flex;align-items:center;gap:4px;background:var(--orange-lt);color:var(--orange-dk)}
 
-.kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:0}
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:0}
 .kpi-cell{padding:14px 16px;text-align:center;border-right:1px solid var(--border)}
 .kpi-cell:last-child{border-right:none}
 .kpi-lbl{font-size:10px;font-weight:700;color:var(--dark3);letter-spacing:.3px;margin-bottom:5px;text-align:center;line-height:1.5;white-space:normal}
@@ -262,10 +262,9 @@ hr.div{border:none;border-top:1px solid var(--border);margin:14px 0}
   <div class="dialog-box" style="width:520px">
     <h3 id="monthEditTitle"></h3>
     <div class="fgrid-2" style="gap:12px;margin-bottom:10px">
-      <div><div class="field-lbl">瀏覽次數</div><input class="field-inp field-num" type="number" id="me_views" oninput="refreshMonthRate()"></div>
-      <div><div class="field-lbl">互動次數</div><input class="field-inp field-num" type="number" id="me_interactions" oninput="refreshMonthRate()"></div>
+      <div><div class="field-lbl">瀏覽次數</div><input class="field-inp field-num" type="number" id="me_views"></div>
+      <div><div class="field-lbl">互動次數</div><input class="field-inp field-num" type="number" id="me_interactions"></div>
       <div><div class="field-lbl">粉絲人數</div><input class="field-inp field-num" type="number" id="me_followers"></div>
-      <div><div class="field-lbl">互動率（自動計算）</div><input class="field-inp field-ro" id="me_rate" readonly tabindex="-1"></div>
     </div>
     <div><div class="field-lbl">本月備註（選填）</div><input class="field-inp" id="me_note"></div>
     <div class="dialog-actions">
@@ -352,10 +351,11 @@ function typeBadge(t){
   return`<span class="type-badge ${cls}">${esc(t)}</span>`;
 }
 function topicBadge(t){return t?`<span class="topic-badge">${esc(t)}</span>`:''}
-// 互動率 = 互動次數 / 瀏覽次數
-function calcRate(p){
-  if(p.views&&p.interactions!=null)return p.interactions/p.views;
-  return p.rate??null;
+// 互動次數 = 愛心+回覆+轉發+分享（若皆未填則用原始互動次數）
+function calcInter(p){
+  const parts=[p.likes,p.replies,p.reposts,p.shares];
+  if(parts.every(v=>v==null))return p.interactions??null;
+  return (p.likes||0)+(p.replies||0)+(p.reposts||0)+(p.shares||0);
 }
 
 // ── STORAGE HELPERS ───────────────────────────────────
@@ -541,15 +541,9 @@ function openMonthEdit(month){
   const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v!=null?v:'';};
   set('me_views',d.views);set('me_interactions',d.interactions);set('me_followers',d.followers);set('me_note',d.note);
   monthEditCtx=month;
-  refreshMonthRate();
   document.getElementById('monthEditDlg').classList.add('open');
 }
 function closeMonthEditDlg(){document.getElementById('monthEditDlg').classList.remove('open');monthEditCtx=null;}
-function refreshMonthRate(){
-  const i=parseFloat(document.getElementById('me_interactions')?.value)||0;
-  const v=parseFloat(document.getElementById('me_views')?.value)||0;
-  document.getElementById('me_rate').value=v?((i/v)*100).toFixed(2)+'%':'—';
-}
 function saveMonthEdit(){
   if(!monthEditCtx)return;
   const nv=id=>{const v=document.getElementById(id)?.value;return(v===''||v===undefined)?null:Number(v)};
@@ -623,10 +617,10 @@ function computeBadges(items){
   const res={};
   const byV=[...items].map((p,i)=>({i,v:p.views||0})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
   const byF=[...items].map((p,i)=>({i,v:p.follows||0})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
-  const byR=[...items].map((p,i)=>({i,v:calcRate(p)||0})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+  const byI=[...items].map((p,i)=>({i,v:calcInter(p)||0})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
   byV.slice(0,3).forEach(({i},r)=>{if(!res[i])res[i]={};res[i].views=r+1});
   byF.slice(0,3).forEach(({i},r)=>{if(!res[i])res[i]={};res[i].follows=r+1});
-  byR.slice(0,3).forEach(({i},r)=>{if(!res[i])res[i]={};res[i].rate=r+1});
+  byI.slice(0,3).forEach(({i},r)=>{if(!res[i])res[i]={};res[i].inter=r+1});
   return res;
 }
 function badgeHtml(b){
@@ -634,7 +628,7 @@ function badgeHtml(b){
   let h='';
   if(b.views)h+=`<div class="badge badge-r${b.views}">${IC.eye} 瀏覽 #${b.views}</div>`;
   if(b.follows)h+=`<div class="badge badge-r${b.follows}">${IC.users} 漲粉 #${b.follows}</div>`;
-  if(b.rate)h+=`<div class="badge badge-r${b.rate}">${IC.barChart} 互動率 #${b.rate}</div>`;
+  if(b.inter)h+=`<div class="badge badge-r${b.inter}">${IC.barChart} 互動 #${b.inter}</div>`;
   return h?`<div class="badges">${h}</div>`:'';
 }
 
@@ -754,7 +748,6 @@ function postCard(post,idx,month,kind,badges){
   const b=badges[idx]||{};
   const accentClass=kind==='post'?'c-post':'c-reply';
   const imgHtml=imgSrc?`<img class="pcard-img" src="${imgSrc}">`:`<div class="pcard-img-ph">${IC.camera}</div>`;
-  const rate=calcRate(p);
   const hasInsight=getPostInsight(month,kind,idx,post.insight);
   return`<div class="pcard" onclick="openPostModal('${month}','${kind}',${idx})">
     <div class="card-img-wrap">
@@ -766,11 +759,10 @@ function postCard(post,idx,month,kind,badges){
         <span class="pcard-date">${fmtDate(p.date)}</span>
         ${kind==='post'?typeBadge(p.type):topicBadge(p.topic)}
       </div>
-      ${kind==='post'?'':''}
+      ${kind==='post'?`<div class="pcard-topic">${esc(p.topic)||'<span style="color:var(--dark3)">—</span>'}</div>`:''}
       <div class="pcard-stats">
         <div><div class="ps-lbl">瀏覽</div><div class="ps-val ${accentClass}">${fmtNum(p.views)}</div></div>
-        <div><div class="ps-lbl">互動率</div><div class="ps-val">${fmtRate(rate)}</div></div>
-        <div><div class="ps-lbl">互動數</div><div class="ps-val">${fmtNum(p.interactions)}</div></div>
+        <div><div class="ps-lbl">互動數</div><div class="ps-val">${fmtNum(calcInter(p))}</div></div>
         <div><div class="ps-lbl">漲粉</div><div class="ps-val">${fmtNum(p.follows)}</div></div>
       </div>
       <div class="pcard-micro-row">
@@ -794,8 +786,6 @@ function monthKpiBlock(month){
   const pd=prev?getMonthOv(prev):null;
   const growth=calcGrowth(month)??getMonthData(month)?.overview?.growth??null;
   const prevGrowth=prev?calcGrowth(prev):null;
-  const rate=(d.interactions!=null&&d.views)?d.interactions/d.views:null;
-  const prevRate=(pd&&pd.interactions!=null&&pd.views)?pd.interactions/pd.views:null;
   const editHint=editMode?`<span style="margin-left:auto;opacity:.55;display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700">${IC.pencil} 點擊編輯</span>`:'';
   const cell=(lbl,val,mom,fmt)=>`<div class="kpi-cell">
     <div class="kpi-lbl">${lbl}</div>
@@ -807,7 +797,6 @@ function monthKpiBlock(month){
   return`<div class="platform-block${editMode?' kpi-editable':''}" ${clickAttr}>
     <div class="platform-header">
       <div class="plat-icon">${IC.threads}</div><h3>Threads</h3>
-      <div class="rate-chip-hdr">${IC.barChart} 互動率 ${fmtRate(rate)}</div>
       ${editHint}
     </div>
     <div class="kpi-row">
@@ -815,7 +804,6 @@ function monthKpiBlock(month){
       ${cell('互動次數',d.interactions,calcMoM(d.interactions,pd?.interactions))}
       ${cell('粉絲人數',d.followers,calcMoM(d.followers,pd?.followers))}
       ${cell('粉絲增長',growth,calcMoM(growth,prevGrowth))}
-      ${cell('互動率',rate,calcMoM(rate,prevRate),fmtRate)}
     </div>
     ${noteHtml}
   </div>`;
@@ -890,7 +878,18 @@ function renderOverview(){
   const fans=allChartMonths.map(m=>monthsAsc.includes(m)?getMonthOv(m).followers:null);
   const growth=monthsAsc.map(m=>calcGrowth(m)??getMonthData(m)?.overview?.growth??null);
   const gridCfg={color:'#eef0f2'};
-  const mkOpts=extra=>Object.assign({responsive:true,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{beginAtZero:true,grid:gridCfg}}},extra);
+  const tooltipCfg={callbacks:{label:ctx=>{
+    const v=ctx.parsed.y;
+    if(v==null)return'';
+    const ds=ctx.dataset.data;
+    let prev=null;
+    for(let i=ctx.dataIndex-1;i>=0;i--){if(ds[i]!=null){prev=ds[i];break}}
+    const base=Number(v).toLocaleString();
+    if(prev==null||prev===0)return base;
+    const pct=(v-prev)/Math.abs(prev)*100;
+    return `${base} (${pct>=0?'+':''}${pct.toFixed(1)}%)`;
+  }}};
+  const mkOpts=extra=>Object.assign({responsive:true,plugins:{legend:{display:false},tooltip:tooltipCfg},scales:{x:{grid:{display:false}},y:{beginAtZero:true,grid:gridCfg}}},extra);
   if(document.getElementById('chViews'))charts.v=new Chart(document.getElementById('chViews'),{type:'bar',data:{labels:monthsAsc,datasets:[{data:views,backgroundColor:'#3AC2CF',borderRadius:6,maxBarThickness:42}]},options:mkOpts()});
   if(document.getElementById('chInter'))charts.i=new Chart(document.getElementById('chInter'),{type:'bar',data:{labels:monthsAsc,datasets:[{data:inter,backgroundColor:'#FAA634',borderRadius:6,maxBarThickness:42}]},options:mkOpts()});
   if(document.getElementById('chFans'))charts.f=new Chart(document.getElementById('chFans'),{type:'line',data:{labels:allChartMonths,datasets:[
@@ -908,11 +907,11 @@ function buildEditForm(post,month,kind,idx,isNew){
   const maxDate=`${mYr}-${mMo}-${String(lastDay).padStart(2,'0')}`;
   const dateVal=(post.date&&post.date.match(/^\d{4}-\d{2}-\d{2}$/))?post.date:minDate;
   const typeOrTopic=kind==='post'
-    ?`<div><div class="field-lbl">串文類型</div><select class="field-inp" id="ef_type">${typeOpts}</select></div>`
+    ?`<div><div class="field-lbl">串文類型</div><select class="field-inp" id="ef_type">${typeOpts}</select></div><div><div class="field-lbl">主題（選填）</div><input class="field-inp" id="ef_topic" value="${esc(post.topic||'')}"></div>`
     :`<div><div class="field-lbl">主題</div><input class="field-inp" id="ef_topic" value="${esc(post.topic||'')}"></div>`;
   return`
     <div class="modal-section-lbl">基本資訊</div>
-    <div class="fgrid-2">
+    <div class="${kind==='post'?'fgrid-3':'fgrid-2'}">
       <div>
         <div class="field-lbl">日期</div>
         <input type="date" class="field-inp" id="ef_date" value="${dateVal}" min="${minDate}" max="${maxDate}">
@@ -922,18 +921,17 @@ function buildEditForm(post,month,kind,idx,isNew){
     <hr class="div">
     <div class="modal-section-lbl">成效數據</div>
     <div class="fgrid-2">
-      <div><div class="field-lbl">${IC.eye} 瀏覽次數</div><input class="field-inp field-num" type="number" id="ef_views" value="${post.views??''}" oninput="refreshRate()"></div>
-      <div><div class="field-lbl">${IC.barChart} 互動次數</div><input class="field-inp field-num" type="number" id="ef_interactions" value="${post.interactions??''}" oninput="refreshRate()"></div>
+      <div><div class="field-lbl">${IC.eye} 瀏覽次數</div><input class="field-inp field-num" type="number" id="ef_views" value="${post.views??''}"></div>
+      <div><div class="field-lbl">${IC.barChart} 互動次數（自動計算）</div><input class="field-inp field-ro field-num" id="ef_inter_display" readonly value="${calcInter(post)??'—'}" tabindex="-1"></div>
     </div>
     <div class="fgrid-4" style="margin-top:8px">
-      <div><div class="field-lbl">${IC.heart} 愛心</div><input class="field-inp field-num" type="number" id="ef_likes" value="${post.likes??''}"></div>
-      <div><div class="field-lbl">${IC.comment} 回覆</div><input class="field-inp field-num" type="number" id="ef_replies" value="${post.replies??''}"></div>
-      <div><div class="field-lbl">${IC.repost} 轉發</div><input class="field-inp field-num" type="number" id="ef_reposts" value="${post.reposts??''}"></div>
-      <div><div class="field-lbl">${IC.send} 分享</div><input class="field-inp field-num" type="number" id="ef_shares" value="${post.shares??''}"></div>
+      <div><div class="field-lbl">${IC.heart} 愛心</div><input class="field-inp field-num" type="number" id="ef_likes" value="${post.likes??''}" oninput="refreshInter()"></div>
+      <div><div class="field-lbl">${IC.comment} 回覆</div><input class="field-inp field-num" type="number" id="ef_replies" value="${post.replies??''}" oninput="refreshInter()"></div>
+      <div><div class="field-lbl">${IC.repost} 轉發</div><input class="field-inp field-num" type="number" id="ef_reposts" value="${post.reposts??''}" oninput="refreshInter()"></div>
+      <div><div class="field-lbl">${IC.send} 分享</div><input class="field-inp field-num" type="number" id="ef_shares" value="${post.shares??''}" oninput="refreshInter()"></div>
     </div>
     <div class="fgrid-2" style="margin-top:8px">
       <div><div class="field-lbl">${IC.users} 追蹤人數（漲粉）</div><input class="field-inp field-num" type="number" id="ef_follows" value="${post.follows??''}"></div>
-      <div><div class="field-lbl">${IC.barChart} 互動率（自動計算）</div><input class="field-inp field-ro" id="ef_rate_display" readonly value="${fmtRate(calcRate(post))}" tabindex="-1"></div>
     </div>
     <hr class="div">
     <div class="modal-section-lbl">貼文洞察（選填）</div>
@@ -945,24 +943,25 @@ function buildEditForm(post,month,kind,idx,isNew){
       </div>
     </div>`;
 }
-function refreshRate(){
-  const i=parseFloat(document.getElementById('ef_interactions')?.value)||0;
-  const v=parseFloat(document.getElementById('ef_views')?.value)||0;
-  const el=document.getElementById('ef_rate_display');
-  if(el) el.value=v?((i/v)*100).toFixed(2)+'%':'—';
+function refreshInter(){
+  const sum=['ef_likes','ef_replies','ef_reposts','ef_shares'].map(id=>parseFloat(document.getElementById(id)?.value)||0).reduce((a,b)=>a+b,0);
+  const el=document.getElementById('ef_inter_display');
+  if(el) el.value=sum;
 }
 function readEditFields(kind){
   const nv=id=>{const v=document.getElementById(id)?.value;return(v===''||v===undefined)?null:Number(v)};
   const sv=id=>document.getElementById(id)?.value?.trim()||'';
-  const views=nv('ef_views'),interactions=nv('ef_interactions');
+  const likes=nv('ef_likes'),replies=nv('ef_replies'),reposts=nv('ef_reposts'),shares=nv('ef_shares');
+  const anyC=[likes,replies,reposts,shares].some(v=>v!=null);
   const f={
     date:sv('ef_date'),
-    views,interactions,
-    likes:nv('ef_likes'),replies:nv('ef_replies'),reposts:nv('ef_reposts'),shares:nv('ef_shares'),
+    views:nv('ef_views'),
+    interactions:anyC?(likes||0)+(replies||0)+(reposts||0)+(shares||0):null,
+    likes,replies,reposts,shares,
     follows:nv('ef_follows'),
-    rate:(views&&interactions!=null)?interactions/views:null,
+    topic:sv('ef_topic'),
   };
-  if(kind==='post')f.type=sv('ef_type');else f.topic=sv('ef_topic');
+  if(kind==='post')f.type=sv('ef_type');
   return f;
 }
 
@@ -975,7 +974,6 @@ function openPostModal(month,kind,idx){
   const imgSrc=getImg(month,kind,idx);
   const platCls=kind==='post'?'plat-post':'plat-reply';
   const accentCls=kind==='post'?'accent-post':'accent-reply';
-  const rate=calcRate(post);
 
   document.getElementById('modalTitle').innerHTML=`<span class="plat-badge ${platCls}">${IC.threads} ${kind==='post'?'Threads 串文':'海巡回覆'}</span> ${esc(fmtDate(post.date))} ${kind==='post'?typeBadge(post.type):topicBadge(post.topic)}`;
 
@@ -990,12 +988,12 @@ function openPostModal(month,kind,idx){
     infoHtml=buildEditForm(post,month,kind,idx,false);
   }else{
     infoHtml=`
-      ${kind==='reply'?`<div class="modal-section-lbl">回覆主題</div><div style="font-size:15px;font-weight:800;margin-bottom:2px">${esc(post.topic)||'—'}</div><hr class="div">`:''}
+      ${post.topic?`<div class="modal-section-lbl">${kind==='reply'?'回覆主題':'主題'}</div><div style="font-size:15px;font-weight:800;margin-bottom:2px">${esc(post.topic)}</div><hr class="div">`:''}
       <div class="modal-section-lbl">成效數據</div>
       <div class="met-grid">
         <div class="met-cell ${accentCls}"><div class="mc-lbl">瀏覽次數</div><div class="mc-val">${fmtNum(post.views)}</div></div>
-        <div class="met-cell"><div class="mc-lbl">互動次數</div><div class="mc-val">${fmtNum(post.interactions)}</div></div>
-        <div class="met-cell accent-orange"><div class="mc-lbl">互動率</div><div class="mc-val">${fmtRate(rate)}</div></div>
+        <div class="met-cell"><div class="mc-lbl">互動次數</div><div class="mc-val">${fmtNum(calcInter(post))}</div></div>
+        <div class="met-cell accent-orange"><div class="mc-lbl">漲粉</div><div class="mc-val">${fmtNum(post.follows)}</div></div>
       </div>
       <hr class="div">
       <div class="modal-section-lbl">互動明細</div>
@@ -1004,7 +1002,6 @@ function openPostModal(month,kind,idx){
         ${post.replies!=null?`<span class="micro-chip">${IC.comment}<span class="mc-k">回覆</span>${post.replies}</span>`:''}
         ${post.reposts!=null?`<span class="micro-chip">${IC.repost}<span class="mc-k">轉發</span>${post.reposts}</span>`:''}
         ${post.shares!=null?`<span class="micro-chip">${IC.send}<span class="mc-k">分享</span>${post.shares}</span>`:''}
-        ${post.follows!=null?`<span class="micro-chip">${IC.users}<span class="mc-k">漲粉</span>${post.follows}</span>`:''}
       </div>
       ${insight?`<hr class="div"><div class="modal-section-lbl">貼文洞察</div><div class="modal-insight">${esc(insight)}</div>`:''}`;
   }
@@ -1054,7 +1051,7 @@ function openNewPostModal(month,kind){
   const platCls=kind==='post'?'plat-post':'plat-reply';
   document.getElementById('modalTitle').innerHTML=`<span class="plat-badge ${platCls}">${IC.threads} ${kind==='post'?'Threads 串文':'海巡回覆'}</span> 新增`;
   const emptyPost=kind==='post'
-    ?{date:'',type:'文字',views:null,interactions:null,likes:null,replies:null,reposts:null,shares:null,follows:null,insight:''}
+    ?{date:'',type:'文字',topic:'',views:null,interactions:null,likes:null,replies:null,reposts:null,shares:null,follows:null,insight:''}
     :{date:'',topic:'',views:null,interactions:null,likes:null,replies:null,reposts:null,shares:null,follows:null,insight:''};
   const infoHtml=buildEditForm(emptyPost,month,kind,-1,true);
   document.getElementById('modalBody').innerHTML=`<div class="modal-img-col"><div class="modal-img-ph">${IC.camera}<span>儲存後可貼上圖片</span></div></div><div class="modal-info">${infoHtml}</div>`;
