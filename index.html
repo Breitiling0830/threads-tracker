@@ -275,28 +275,6 @@ hr.div{border:none;border-top:1px solid var(--border);margin:14px 0}
   </div>
 </div>
 
-<!-- Target Edit Dialog -->
-<div class="dialog-backdrop" id="targetEditDlg">
-  <div class="dialog-box" style="width:460px;max-height:80vh;display:flex;flex-direction:column">
-    <h3>設定粉絲成長目標</h3>
-    <div style="overflow-y:auto;flex:1;margin-bottom:12px">
-      <table style="width:100%;border-collapse:collapse;font-size:13px">
-        <thead><tr style="background:var(--bg2)">
-          <th style="padding:8px 10px;text-align:left;font-size:11px;font-weight:700;color:var(--dark3)">目標月份</th>
-          <th style="padding:8px 10px;text-align:right;font-size:11px;font-weight:700;color:var(--teal-dk)">目標粉絲數</th>
-          <th style="width:32px"></th>
-        </tr></thead>
-        <tbody id="targetTableBody"></tbody>
-      </table>
-      <button onclick="addTargetRow()" style="margin:10px 0;background:none;border:1.5px dashed var(--teal);color:var(--teal-dk);border-radius:6px;padding:6px 18px;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer;width:100%">＋ 新增月份目標</button>
-    </div>
-    <div class="dialog-actions">
-      <button class="btn-cancel" onclick="closeTargetDlg()">取消</button>
-      <button class="btn-save" onclick="saveTargetEdit()">儲存</button>
-    </div>
-  </div>
-</div>
-
 <!-- Add Month Dialog -->
 <div class="dialog-backdrop" id="addMonthDlg">
   <div class="dialog-box">
@@ -579,35 +557,6 @@ function saveMonthEdit(){
   save();closeMonthEditDlg();renderPage();
 }
 
-// ── TARGET DIALOG ─────────────────────────────────────
-function openTargetDlg(){
-  const mt=appData.monthlyTargets||{};
-  const tbody=document.getElementById('targetTableBody');
-  tbody.innerHTML='';
-  Object.keys(mt).sort().forEach(m=>addTargetRow(m,mt[m]));
-  if(!Object.keys(mt).length)addTargetRow();
-  document.getElementById('targetEditDlg').classList.add('open');
-}
-function addTargetRow(month,val){
-  const tbody=document.getElementById('targetTableBody');
-  const tr=document.createElement('tr');
-  tr.innerHTML=`<td style="padding:6px 8px"><input type="month" class="field-inp tg-month" value="${month?month.replace('.','-'):''}"></td>
-  <td style="padding:6px 8px"><input type="number" class="field-inp field-num tg-val" value="${val??''}"></td>
-  <td style="text-align:center"><button onclick="this.closest('tr').remove()" style="background:none;border:none;color:var(--dark3);cursor:pointer;font-size:15px">✕</button></td>`;
-  tbody.appendChild(tr);
-}
-function closeTargetDlg(){document.getElementById('targetEditDlg').classList.remove('open')}
-function saveTargetEdit(){
-  const targets={};
-  document.querySelectorAll('#targetTableBody tr').forEach(tr=>{
-    const m=tr.querySelector('.tg-month')?.value;
-    const v=parseFloat(tr.querySelector('.tg-val')?.value);
-    if(m&&v)targets[m.replace('-','.')]=v;
-  });
-  appData.monthlyTargets=targets;
-  save();closeTargetDlg();renderPage();
-}
-
 // ── DELETE MONTH ──────────────────────────────────────
 function deleteMonth(month){
   if(!confirm(`確定要刪除「${month}」月份？此操作無法復原。`))return;
@@ -740,7 +689,7 @@ document.getElementById('imgFileInput').addEventListener('change',e=>{
   e.target.value='';
 });
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){if(modalCtx)closeModal();else if(document.getElementById('monthEditDlg').classList.contains('open'))closeMonthEditDlg();else if(document.getElementById('targetEditDlg').classList.contains('open'))closeTargetDlg();else if(document.getElementById('addMonthDlg').classList.contains('open'))closeAddMonthDlg();else if(selectedSlot)clearSlot();}
+  if(e.key==='Escape'){if(modalCtx)closeModal();else if(document.getElementById('monthEditDlg').classList.contains('open'))closeMonthEditDlg();else if(document.getElementById('addMonthDlg').classList.contains('open'))closeAddMonthDlg();else if(selectedSlot)clearSlot();}
 });
 
 // ── EDIT MODE ─────────────────────────────────────────
@@ -923,63 +872,30 @@ function renderOverview(){
     html+=monthKpiBlock(latestMonth);
   }
 
-  // 粉絲目標進度
-  const mt=appData.monthlyTargets||{};
-  const targetMonths=Object.keys(mt).sort();
-  const latestFollowers=latestMonth?getMonthOv(latestMonth).followers:null;
-  const nextTarget=targetMonths.find(m=>m>=latestMonth)||targetMonths[targetMonths.length-1];
-  html+=`<div class="follower-progress">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-      <h3 style="font-size:13px;font-weight:800">${IC.target} 粉絲成長目標</h3>
-      ${editMode?`<button class="btn btn-ghost" style="margin-left:auto;padding:5px 14px;font-size:12px" onclick="openTargetDlg()">${IC.pencil} 設定目標</button>`:''}
-    </div>`;
-  if(nextTarget&&latestFollowers!=null){
-    const tv=mt[nextTarget];
-    const pct=Math.min(100,latestFollowers/tv*100);
-    html+=`<div class="fp-stats">
-      <div class="fp-stat"><div class="fp-stat-val" style="color:var(--teal-dk)">${fmtNum(latestFollowers)}</div><div class="fp-stat-lbl">目前粉絲</div></div>
-      <div class="fp-stat"><div class="fp-stat-val">${fmtNum(tv)}</div><div class="fp-stat-lbl">${nextTarget} 目標</div></div>
-      <div class="fp-stat"><div class="fp-stat-val" style="color:${pct>=100?'var(--green)':'var(--orange-dk)'}">${pct.toFixed(1)}%</div><div class="fp-stat-lbl">達成率</div></div>
-    </div>
-    <div class="fp-bar"><div class="fp-fill" style="width:${pct}%"></div></div>`;
-  }else{
-    html+=`<div style="font-size:13px;color:var(--dark3)">尚未設定目標${editMode?'，點擊右上角「設定目標」新增':'（開啟編輯模式後可設定）'}</div>`;
-  }
-  html+=`</div>`;
-
   // Charts
   html+=`<div class="charts-grid">
     <div class="chart-card"><h3>瀏覽次數趨勢</h3><p>每月總瀏覽次數</p><canvas id="chViews" height="180"></canvas></div>
     <div class="chart-card"><h3>互動次數趨勢</h3><p>每月總互動次數</p><canvas id="chInter" height="180"></canvas></div>
-    <div class="chart-card"><h3>粉絲人數成長</h3><p>累計粉絲數 vs 目標</p><canvas id="chFans" height="180"></canvas></div>
+    <div class="chart-card"><h3>粉絲人數成長</h3><p>累計粉絲數</p><canvas id="chFans" height="180"></canvas></div>
     <div class="chart-card"><h3>每月粉絲增長</h3><p>粉絲淨增加數</p><canvas id="chGrowth" height="180"></canvas></div>
   </div>`;
-
-  // 每月備註
-  const notes=monthsAsc.slice().reverse().map(m=>({m,note:getMonthOv(m).note})).filter(x=>x.note);
-  if(notes.length){
-    html+=`<div class="chart-card"><h3>每月備註</h3><p>營運紀錄</p>`;
-    notes.forEach(x=>{html+=`<div class="ov-note-row"><span class="ov-note-month">${x.m}</span><span>${esc(x.note)}</span></div>`});
-    html+=`</div>`;
-  }
 
   document.getElementById('main').innerHTML=html;
 
   // Build charts
-  const allChartMonths=[...new Set([...monthsAsc,...targetMonths])].sort();
+  const allChartMonths=monthsAsc;
+  const mt=appData.monthlyTargets||{};
   const views=monthsAsc.map(m=>getMonthOv(m).views);
   const inter=monthsAsc.map(m=>getMonthOv(m).interactions);
   const fans=allChartMonths.map(m=>monthsAsc.includes(m)?getMonthOv(m).followers:null);
-  const targets=allChartMonths.map(m=>mt[m]??null);
   const growth=monthsAsc.map(m=>calcGrowth(m)??getMonthData(m)?.overview?.growth??null);
   const gridCfg={color:'#eef0f2'};
   const mkOpts=extra=>Object.assign({responsive:true,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{beginAtZero:true,grid:gridCfg}}},extra);
   if(document.getElementById('chViews'))charts.v=new Chart(document.getElementById('chViews'),{type:'bar',data:{labels:monthsAsc,datasets:[{data:views,backgroundColor:'#3AC2CF',borderRadius:6,maxBarThickness:42}]},options:mkOpts()});
   if(document.getElementById('chInter'))charts.i=new Chart(document.getElementById('chInter'),{type:'bar',data:{labels:monthsAsc,datasets:[{data:inter,backgroundColor:'#FAA634',borderRadius:6,maxBarThickness:42}]},options:mkOpts()});
   if(document.getElementById('chFans'))charts.f=new Chart(document.getElementById('chFans'),{type:'line',data:{labels:allChartMonths,datasets:[
-    {label:'粉絲人數',data:fans,borderColor:'#3AC2CF',backgroundColor:'rgba(58,194,207,.12)',fill:true,tension:.35,pointBackgroundColor:'#3AC2CF',spanGaps:true},
-    {label:'目標',data:targets,borderColor:'#F04D29',borderDash:[6,5],pointStyle:'rectRot',pointBackgroundColor:'#F04D29',fill:false,tension:0,spanGaps:true}
-  ]},options:Object.assign(mkOpts(),{plugins:{legend:{display:true,position:'bottom',labels:{boxWidth:12,font:{size:11}}}}})});
+    {label:'粉絲人數',data:fans,borderColor:'#3AC2CF',backgroundColor:'rgba(58,194,207,.12)',fill:true,tension:.35,pointBackgroundColor:'#3AC2CF',spanGaps:true}
+  ]},options:mkOpts()});
   if(document.getElementById('chGrowth'))charts.g=new Chart(document.getElementById('chGrowth'),{type:'bar',data:{labels:monthsAsc,datasets:[{data:growth,backgroundColor:growth.map(v=>(v??0)>=0?'#F04D29':'#A0ADB8'),borderRadius:6,maxBarThickness:42}]},options:mkOpts()});
 }
 
