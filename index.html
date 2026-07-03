@@ -817,8 +817,10 @@ function renderMonthTab(month){
   const posts=data.posts||[];
   const replies=data.replies||[];
   const insight=getMonthInsight(month,data.insight);
-  const postBadges=computeBadges(posts);
-  const replyBadges=computeBadges(replies);
+  // 排名需以「編輯後」的數值計算（含 postOverrides 覆寫，排除已刪除）
+  const effective=(list,kind)=>list.map((p,i)=>appData.postOverrides?.[`${month}_${kind}_${i}`]?._deleted?{}:getPostOverride(month,kind,i,p));
+  const postBadges=computeBadges(effective(posts,'post'));
+  const replyBadges=computeBadges(effective(replies,'reply'));
   let html='';
 
   html+=`<div class="insight-wrap">
