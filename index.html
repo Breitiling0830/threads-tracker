@@ -809,6 +809,17 @@ function monthKpiBlock(month){
   </div>`;
 }
 
+// 依「編輯後」日期排序（舊→新），保留原始 index 以對應圖片／覆寫資料
+function sortedByDate(list,month,kind){
+  return list.map((p,i)=>({p,i,d:getPostOverride(month,kind,i,p).date||''}))
+    .sort((a,b)=>{
+      if(!a.d&&!b.d)return a.i-b.i;
+      if(!a.d)return 1;
+      if(!b.d)return -1;
+      return a.d===b.d?a.i-b.i:a.d.localeCompare(b.d);
+    });
+}
+
 // ── MONTH TAB ─────────────────────────────────────────
 function renderMonthTab(month){
   document.getElementById('hSub').textContent=month;
@@ -834,13 +845,13 @@ function renderMonthTab(month){
 
   html+=`<div class="sec post-sec"><h2>Threads 串文成效</h2><span class="cnt post-cnt">${posts.length} 篇</span></div>`;
   html+=`<div class="carousel-wrap"><div class="carousel" id="car-${month}-post">`;
-  posts.forEach((p,i)=>{html+=postCard(p,i,month,'post',postBadges)});
+  sortedByDate(posts,month,'post').forEach(({p,i})=>{html+=postCard(p,i,month,'post',postBadges)});
   if(editMode) html+=addPostCard(month,'post');
   html+=`</div></div>`;
 
   html+=`<div class="sec reply-sec" style="margin-top:4px"><h2>海巡回覆成效</h2><span class="cnt reply-cnt">${replies.length} 篇</span></div>`;
   html+=`<div class="carousel-wrap"><div class="carousel" id="car-${month}-reply">`;
-  replies.forEach((p,i)=>{html+=postCard(p,i,month,'reply',replyBadges)});
+  sortedByDate(replies,month,'reply').forEach(({p,i})=>{html+=postCard(p,i,month,'reply',replyBadges)});
   if(editMode) html+=addPostCard(month,'reply');
   html+=`</div></div>`;
 
